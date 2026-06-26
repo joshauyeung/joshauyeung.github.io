@@ -1,0 +1,1299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chart — Dr. Joshua Au Yeung</title>
+<style>
+  :root {
+    --bg: #fbfcfd;
+    --panel: #ffffff;
+    --ink: #14202b;
+    --ink-soft: #51606e;
+    --ink-faint: #8a98a6;
+    --line: #e4e9ee;
+    --line-soft: #eef2f5;
+    --accent: #0f6b6b;        /* clinical teal */
+    --accent-soft: #e3f1f0;
+    --accent-ink: #0a4f4f;
+    --amber: #b06a00;
+    --amber-soft: #fbf0dd;
+    --radius: 7px;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
+  }
+
+  [data-theme="dark"] {
+    --bg: #0d1418;
+    --panel: #141e24;
+    --ink: #e6edf2;
+    --ink-soft: #aab8c2;
+    --ink-faint: #6b7e8a;
+    --line: #243038;
+    --line-soft: #1b262d;
+    --accent: #2dd4bf;        /* brighter teal for contrast on dark */
+    --accent-soft: #16302e;
+    --accent-ink: #5eead4;
+    --amber: #e0a458;
+    --amber-soft: #2e2410;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body, .banner, .nav, .panel, .summary, .encounter, .note, .study,
+  .obs-feature, .consult, .connect a {
+    transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    * { animation: none !important; transition: none !important; }
+  }
+
+  /* ---------- Patient banner (top bar) ---------- */
+  .banner {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    display: flex;
+    align-items: stretch;
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+    height: 64px;
+  }
+  .banner-id {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 0 22px;
+    border-right: 1px solid var(--line);
+    min-width: 0;
+  }
+  .avatar {
+    width: 48px; height: 48px;
+    border-radius: 50%;
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+    display: grid; place-items: center;
+    font-weight: 600; font-size: 14px;
+    flex-shrink: 0;
+    letter-spacing: 0.3px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+  }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  [data-theme="dark"] .avatar { background: #fff; }
+  .banner-name { font-weight: 600; font-size: 15px; letter-spacing: -0.1px; white-space: nowrap; }
+  .banner-sub {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--ink-faint);
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+  }
+  .banner-meta {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    flex: 1;
+    overflow-x: auto;
+  }
+  .meta-cell {
+    padding: 0 20px;
+    border-right: 1px solid var(--line-soft);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    white-space: nowrap;
+  }
+  .meta-label {
+    font-family: var(--mono);
+    font-size: 9.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+    color: var(--ink-faint);
+  }
+  .meta-val { font-size: 12.5px; font-weight: 500; color: var(--ink-soft); margin-top: 1px; }
+  .banner-status {
+    margin-left: auto;
+    padding: 0 18px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-left: 1px solid var(--line);
+    flex-shrink: 0;
+  }
+  .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+  .status-txt { font-family: var(--mono); font-size: 11px; color: var(--accent-ink); letter-spacing: 0.2px; }
+
+  /* contact dropdown */
+  .contact-menu { position: relative; }
+  .contact-trigger {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--accent-soft);
+    border: 1px solid transparent;
+    border-radius: 20px;
+    padding: 6px 12px 6px 11px;
+    cursor: pointer;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent-ink);
+    letter-spacing: 0.2px;
+    transition: border-color 0.14s;
+  }
+  .contact-trigger:hover { border-color: var(--accent); }
+  .contact-trigger .chev { transition: transform 0.2s; }
+  .contact-menu.open .contact-trigger .chev { transform: rotate(180deg); }
+  .contact-dropdown {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    min-width: 210px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    box-shadow: 0 8px 28px rgba(0,0,0,0.13);
+    padding: 6px;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-4px);
+    transition: opacity 0.16s, transform 0.16s, visibility 0.16s;
+    z-index: 50;
+  }
+  .contact-menu.open .contact-dropdown { opacity: 1; visibility: visible; transform: translateY(0); }
+  .contact-dropdown a {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 10px 11px;
+    border-radius: 6px;
+    color: var(--ink);
+    text-decoration: none;
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 500;
+    transition: background 0.12s;
+  }
+  .contact-dropdown a:hover { background: var(--accent-soft); }
+  .contact-dropdown a svg { width: 17px; height: 17px; flex-shrink: 0; color: var(--accent); }
+  .contact-dropdown a .cd-sub {
+    display: block;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--ink-faint);
+    font-weight: 400;
+    margin-top: 1px;
+  }
+
+  /* theme toggle */
+  .theme-toggle {
+    width: 34px; height: 34px;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--ink-soft);
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    transition: border-color 0.14s, color 0.14s;
+  }
+  .theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+  .theme-toggle svg { width: 16px; height: 16px; }
+  .theme-toggle .moon { display: none; }
+  [data-theme="dark"] .theme-toggle .sun { display: none; }
+  [data-theme="dark"] .theme-toggle .moon { display: block; }
+
+  /* ---------- Shell ---------- */
+  .shell { display: flex; min-height: calc(100vh - 64px); }
+
+  /* ---------- Chart navigator (sidebar) ---------- */
+  /* Hamburger menu button — hidden on desktop, shown on mobile */
+  .nav-toggle {
+    display: none;
+    width: 38px; height: 38px;
+    border: none;
+    background: none;
+    color: var(--ink-soft);
+    cursor: pointer;
+    place-items: center;
+    flex-shrink: 0;
+    margin-left: 8px;
+    border-radius: 8px;
+  }
+  .nav-toggle svg { width: 22px; height: 22px; }
+  .nav-toggle:hover { background: var(--line-soft); }
+  .nav-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(10,20,28,0.4);
+    z-index: 38;
+    opacity: 0;
+    transition: opacity 0.25s;
+  }
+  .nav-backdrop.open { opacity: 1; }
+
+  .nav {
+    width: 230px;
+    flex-shrink: 0;
+    background: var(--panel);
+    border-right: 1px solid var(--line);
+    padding: 22px 0;
+    position: sticky;
+    top: 64px;
+    height: calc(100vh - 64px);
+    overflow-y: auto;
+  }
+  .nav-section { padding: 0 16px; margin-bottom: 26px; }
+  .nav-heading {
+    font-family: var(--mono);
+    font-size: 9.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.9px;
+    color: var(--ink-faint);
+    padding: 0 10px 8px;
+  }
+  .nav a {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    color: var(--ink-soft);
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 450;
+    transition: background 0.13s, color 0.13s;
+  }
+  .nav a:hover { background: var(--line-soft); color: var(--ink); }
+  .nav a.active { background: var(--accent-soft); color: var(--accent-ink); font-weight: 550; }
+  .nav a svg { width: 15px; height: 15px; flex-shrink: 0; opacity: 0.75; }
+  .nav a .count {
+    margin-left: auto;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--ink-faint);
+    background: var(--line-soft);
+    padding: 1px 6px;
+    border-radius: 10px;
+  }
+  .nav a.active .count { background: #ffffff; color: var(--accent-ink); }
+
+  /* ---------- Content ---------- */
+  .content { flex: 1; min-width: 0; padding: 30px 48px 80px; max-width: 1100px; margin: 0 auto; width: 100%; }
+
+  .module { margin-bottom: 46px; scroll-margin-top: 80px; }
+  .module-head {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    padding-bottom: 12px;
+    margin-bottom: 18px;
+    border-bottom: 1px solid var(--line);
+  }
+  .module-tab {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    color: #fff;
+    background: var(--accent);
+    padding: 3px 8px;
+    border-radius: 4px;
+  }
+  .module-title { font-size: 17px; font-weight: 600; letter-spacing: -0.2px; }
+  .module-sub { font-family: var(--mono); font-size: 11px; color: var(--ink-faint); margin-left: auto; }
+
+  /* ---------- Overview / summary ---------- */
+  .summary {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 22px 24px;
+    margin-bottom: 30px;
+  }
+  .summary p { color: var(--ink-soft); font-size: 14px; max-width: 64ch; }
+  .summary p + p { margin-top: 12px; }
+  .summary strong { color: var(--ink); font-weight: 600; }
+  .pills { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 18px; }
+  .pill {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--ink-soft);
+    background: var(--line-soft);
+    border: 1px solid var(--line);
+    padding: 4px 10px;
+    border-radius: 20px;
+  }
+
+  /* ---------- Encounters / case studies ---------- */
+  .encounter {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 0;
+    margin-bottom: 14px;
+    overflow: hidden;
+    transition: box-shadow 0.15s, border-color 0.15s;
+  }
+  .encounter:hover { box-shadow: 0 2px 14px rgba(15,107,107,0.07); border-color: #cfdde0; }
+  .encounter.current {
+    border-color: var(--accent);
+    background: linear-gradient(180deg, var(--accent-soft), var(--panel) 60%);
+  }
+  .encounter.current .enc-type { color: var(--accent-ink); font-weight: 600; }
+  .encounter.current .enc-date b { color: var(--accent-ink); }
+  .live-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: var(--accent-ink);
+    background: var(--panel);
+    border: 1px solid var(--accent);
+    padding: 1px 7px;
+    border-radius: 10px;
+    margin-left: 8px;
+    vertical-align: middle;
+  }
+  .live-tag .pulse {
+    width: 5px; height: 5px; border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-soft);
+  }
+  .enc-head {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 20px;
+    cursor: pointer;
+  }
+  .enc-date {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--ink-faint);
+    text-align: center;
+    line-height: 1.3;
+    flex-shrink: 0;
+    width: 52px;
+  }
+  .enc-date b { display: block; font-size: 15px; color: var(--ink); font-weight: 600; }
+  .enc-divider { width: 1px; align-self: stretch; background: var(--line); }
+  .enc-main { flex: 1; min-width: 0; }
+  .enc-type {
+    font-family: var(--mono);
+    font-size: 9.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--accent);
+    margin-bottom: 3px;
+  }
+  .enc-title { font-size: 14.5px; font-weight: 600; letter-spacing: -0.1px; }
+  .enc-cc { font-size: 12.5px; color: var(--ink-soft); margin-top: 2px; }
+  .enc-chevron { color: var(--ink-faint); flex-shrink: 0; transition: transform 0.2s; }
+  .encounter.open .enc-chevron { transform: rotate(90deg); }
+  .enc-body {
+    display: none;
+    padding: 0 20px 20px 86px;
+    animation: fade 0.2s ease;
+  }
+  .encounter.open .enc-body { display: block; }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+  .soap { display: grid; gap: 12px; }
+  .soap-row { display: grid; grid-template-columns: 70px 1fr; gap: 14px; align-items: start; }
+  .soap-key {
+    font-family: var(--mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--accent-ink);
+    background: var(--accent-soft);
+    padding: 2px 0;
+    text-align: center;
+    border-radius: 4px;
+    font-weight: 600;
+  }
+  .soap-val { font-size: 13px; color: var(--ink-soft); }
+  .soap-val strong { color: var(--ink); font-weight: 600; }
+  .enc-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--line); }
+  .tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--ink-faint);
+    border: 1px solid var(--line);
+    padding: 2px 8px;
+    border-radius: 4px;
+  }
+
+  /* ---------- Results / publications ---------- */
+  .cited-by {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px 20px 12px;
+    margin-bottom: 22px;
+  }
+  .cited-by-head {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+    margin-bottom: 10px;
+  }
+  .cited-chart { width: 100%; height: auto; display: block; }
+  .cited-chart .bar { fill: var(--accent); }
+  .cited-chart .grid { stroke: var(--line-soft); stroke-width: 1; }
+  .cited-chart .axis-label { fill: var(--ink-faint); font-family: var(--mono); font-size: 11px; }
+  .cited-chart .year-label { fill: var(--ink-soft); font-family: var(--mono); font-size: 12px; }
+  .pub-list { display: flex; flex-direction: column; }
+  .pub-item {
+    padding: 11px 4px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .pub-item:last-child { border-bottom: none; }
+  .pub-title { font-weight: 550; color: var(--ink); font-size: 13.5px; line-height: 1.4; }
+  .pub-title a { color: inherit; text-decoration: none; border-bottom: 1px solid transparent; }
+  .pub-title a:hover { border-bottom-color: var(--accent); color: var(--accent-ink); }
+  .pub-meta {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--ink-soft);
+  }
+  .pub-meta .pub-year { font-family: var(--mono); color: var(--ink-faint); }
+  .pub-meta .pub-venue { color: var(--ink-soft); }
+  .pub-meta .sep { color: var(--line); }
+  .flag {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.5px;
+    padding: 1px 6px;
+    border-radius: 3px;
+    background: var(--amber-soft);
+    color: var(--amber);
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .flag.norm { background: var(--accent-soft); color: var(--accent-ink); }
+  .pub-more {
+    text-align: center;
+    color: var(--ink-faint);
+    font-family: var(--mono);
+    font-size: 11.5px;
+    padding: 14px 0 2px;
+  }
+  .pub-more a { color: var(--accent); text-decoration: none; }
+
+  /* ---------- Notes / blog ---------- */
+  .note {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--accent);
+    border-radius: var(--radius);
+    padding: 16px 20px;
+    margin-bottom: 12px;
+    transition: box-shadow 0.15s;
+  }
+  .note:hover { box-shadow: 0 2px 14px rgba(15,107,107,0.06); }
+  .note-meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--ink-faint);
+    margin-bottom: 7px;
+  }
+  .note-meta .sig { color: var(--accent-ink); font-weight: 600; }
+  .note-title { font-size: 14.5px; font-weight: 600; letter-spacing: -0.1px; margin-bottom: 5px; }
+  .note-title a { color: inherit; text-decoration: none; }
+  .note-title a:hover { color: var(--accent-ink); }
+  .note-excerpt { font-size: 13px; color: var(--ink-soft); max-width: 68ch; }
+  .note-readmore { font-family: var(--mono); font-size: 11px; color: var(--accent); margin-top: 8px; display: inline-block; }
+
+  /* ---------- Media / Imaging : podcast ---------- */
+  .obs-feature {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    margin-bottom: 16px;
+  }
+  .obs-feature-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .obs-feature-head .vital-icon {
+    width: 32px; height: 32px;
+    border-radius: 6px;
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+    display: grid; place-items: center;
+    flex-shrink: 0;
+  }
+  .obs-feature-head .vital-icon svg { width: 17px; height: 17px; }
+  .obs-feature-head .t { font-size: 14px; font-weight: 600; }
+  .obs-feature-head .reading {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--ink-faint);
+    margin-top: 1px;
+  }
+  .obs-feature-head .reading b { color: var(--accent-ink); }
+  .obs-feature-head .live-pill {
+    margin-left: auto;
+    display: flex; align-items: center; gap: 6px;
+    font-family: var(--mono); font-size: 10px;
+    color: var(--accent-ink);
+  }
+  .platform-links { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .platform-links a {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 13px 7px 11px;
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    background: var(--panel);
+    color: var(--ink-soft);
+    text-decoration: none;
+    font-size: 12px;
+    font-weight: 550;
+    transition: border-color 0.14s, color 0.14s, transform 0.14s;
+  }
+  .platform-links a:hover { border-color: var(--accent); color: var(--accent-ink); transform: translateY(-1px); }
+  .platform-links a svg { width: 15px; height: 15px; flex-shrink: 0; }
+  .spotify-embed { width: 100%; border: none; display: block; }
+  /* ---------- Past Medical History ---------- */
+  .pmh-list { display: flex; flex-direction: column; }
+  .pmh-item {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    padding: 13px 4px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .pmh-item:last-child { border-bottom: none; }
+  .pmh-date {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--ink-faint);
+    white-space: nowrap;
+    flex-shrink: 0;
+    width: 92px;
+  }
+  .pmh-main { flex: 1; min-width: 0; }
+  .pmh-role { font-size: 13.5px; font-weight: 600; color: var(--ink); }
+  .pmh-place { font-size: 12.5px; color: var(--ink-soft); }
+  .pmh-sub { font-size: 12px; color: var(--ink-faint); margin-top: 2px; }
+
+  /* ---------- Connect buttons ---------- */
+  .connect {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 4px;
+  }
+  .connect a {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 11px 16px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--panel);
+    color: var(--ink);
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 550;
+    transition: border-color 0.14s, box-shadow 0.14s, transform 0.14s;
+  }
+  .connect a:hover {
+    border-color: var(--accent);
+    box-shadow: 0 2px 12px rgba(15,107,107,0.10);
+    transform: translateY(-1px);
+  }
+  .connect a svg { width: 17px; height: 17px; flex-shrink: 0; }
+  .connect a .c-sub {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--ink-faint);
+    font-weight: 400;
+    margin-left: 2px;
+  }
+
+  footer {
+    border-top: 1px solid var(--line);
+    margin-top: 40px;
+    padding-top: 18px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--ink-faint);
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  /* ---------- Responsive ---------- */
+  /* Tablet / smaller laptop */
+  @media (max-width: 1000px) {
+    .nav { width: 200px; }
+    .content { padding: 28px 32px 70px; }
+    .meta-cell { padding: 0 14px; }
+  }
+
+  @media (max-width: 860px) {
+    .nav-toggle { display: grid; }
+    /* sidebar becomes a slide-in drawer */
+    .nav {
+      display: block;
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 100vh;
+      width: 250px;
+      max-width: 80vw;
+      z-index: 40;
+      transform: translateX(-100%);
+      transition: transform 0.28s ease;
+      box-shadow: 4px 0 24px rgba(0,0,0,0.12);
+      padding-top: 22px;
+    }
+    .nav.open { transform: translateX(0); }
+    .nav-backdrop { display: block; pointer-events: none; }
+    .nav-backdrop.open { pointer-events: auto; }
+    .content { padding: 22px 20px 60px; max-width: 100%; }
+    .banner-meta { display: none; }
+    .banner-id { flex: 1; }
+    .soap-row { grid-template-columns: 1fr; gap: 4px; }
+    .soap-key { width: 70px; }
+    .enc-body { padding-left: 20px; }
+    footer { flex-direction: column; gap: 6px; }
+  }
+
+  /* Phone */
+  @media (max-width: 520px) {
+    .banner { height: 56px; }
+    .banner-id { padding: 0 12px; gap: 9px; min-width: 0; }
+    .avatar { width: 34px; height: 34px; font-size: 12px; }
+    .banner-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
+    .banner-sub { font-size: 10px; }
+    .banner-status { padding: 0 10px; gap: 7px; border-left: none; }
+    /* compact connect pill: hide the long label, keep dot + chevron */
+    .ct-text { display: none; }
+    .contact-trigger { padding: 7px 9px; gap: 5px; }
+    .theme-toggle { width: 32px; height: 32px; }
+    .content { padding: 18px 14px 50px; }
+    .module { margin-bottom: 36px; }
+    .module-title { font-size: 15px; }
+    .summary { padding: 18px 16px; }
+    .enc-head { gap: 10px; padding: 14px 14px; }
+    .enc-date { width: 42px; }
+    .enc-body { padding: 0 14px 18px; }
+    .platform-links a span { display: none; }
+    .platform-links a { padding: 9px; }
+    .connect a { font-size: 12px; padding: 10px 13px; }
+    .connect a .c-sub { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ PATIENT BANNER ============ -->
+<header class="banner">
+  <button class="nav-toggle" onclick="toggleNav(event)" aria-label="Open menu" aria-expanded="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6H21M3 12H21M3 18H21"/></svg>
+  </button>
+  <div class="banner-id">
+    <div class="avatar"><img src="data:image/png;base64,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" alt="Dr. Josh Au Yeung"></div>
+    <div>
+      <div class="banner-name">Dr. Josh Au Yeung</div>
+      <div class="banner-sub">MRN · clinical-ai · scientist</div>
+    </div>
+  </div>
+  <div class="banner-meta">
+    <div class="meta-cell">
+      <span class="meta-label">Specialty</span>
+      <span class="meta-val">Neurology / Internal Med</span>
+    </div>
+    <div class="meta-cell">
+      <span class="meta-label">Role</span>
+      <span class="meta-val">Clinical Lead, Nuraxi AI</span>
+    </div>
+    <div class="meta-cell">
+      <span class="meta-label">Focus</span>
+      <span class="meta-val">Clinical AI · AI Research · World Models</span>
+    </div>
+    <div class="meta-cell">
+      <span class="meta-label">Based</span>
+      <span class="meta-val">London, UK</span>
+    </div>
+  </div>
+  <div class="banner-status">
+    <div class="contact-menu" id="contactMenu">
+      <button class="contact-trigger" onclick="toggleContact(event)" aria-haspopup="true" aria-expanded="false">
+        <span class="dot"></span>
+        <span class="ct-text">OPEN TO CONNECT</span>
+        <svg class="chev" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9L12 15L18 9"/></svg>
+      </button>
+      <div class="contact-dropdown">
+        <a href="mailto:drjoshauyeung@gmail.com" onclick="copyEmail(event)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6H20C21 6 22 7 22 8V18C22 19 21 20 20 20H4C3 20 2 19 2 18V8C2 7 3 6 4 6Z M2 8L12 13L22 8"/></svg>
+          <span class="cd-main">Copy email<span class="cd-sub">drjoshauyeung@gmail.com</span></span>
+        </a>
+        <a href="https://www.linkedin.com/in/dr-joshua-auyeung/" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5C3.9 3 3 3.9 3 5V19C3 20.1 3.9 21 5 21H19C20.1 21 21 20.1 21 19V5C21 3.9 20.1 3 19 3ZM8.3 18H5.7V9.7H8.3V18ZM7 8.5C6.2 8.5 5.5 7.8 5.5 7C5.5 6.2 6.2 5.5 7 5.5C7.8 5.5 8.5 6.2 8.5 7C8.5 7.8 7.8 8.5 7 8.5ZM18.3 18H15.7V13.9C15.7 12.9 15.7 11.7 14.3 11.7C12.9 11.7 12.7 12.7 12.7 13.8V18H10.1V9.7H12.6V10.8H12.6C13 10.1 13.9 9.3 15.2 9.3C17.8 9.3 18.3 11 18.3 13.3V18Z"/></svg>
+          <span class="cd-main">LinkedIn</span>
+        </a>
+      </div>
+    </div>
+    <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle dark mode" title="Toggle theme">
+      <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4.5"/><path d="M12 2V4M12 20V22M4 12H2M22 12H20M5.6 5.6L4.2 4.2M19.8 19.8L18.4 18.4M18.4 5.6L19.8 4.2M4.2 19.8L5.6 18.4"/></svg>
+      <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3A7 7 0 0 0 21 12.8Z"/></svg>
+    </button>
+  </div>
+</header>
+
+<div class="shell">
+
+  <!-- ============ CHART NAVIGATOR ============ -->
+  <nav class="nav">
+    <div class="nav-section">
+      <div class="nav-heading">Chart</div>
+      <a href="#overview" class="active">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11H15M9 15H13M3 5C3 4 4 3 5 3H19C20 3 21 4 21 5V19C21 20 20 21 19 21H5C4 21 3 20 3 19V5Z"/></svg>
+        Care Summary
+      </a>
+      <a href="#encounters">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7C5.9 5 5 5.9 5 7V19C5 20.1 5.9 21 7 21H17C18.1 21 19 20.1 19 19V7C19 5.9 18.1 5 17 5H15M9 5C9 6.1 9.9 7 11 7H13C14.1 7 15 6.1 15 5M9 5C9 3.9 9.9 3 11 3H13C14.1 3 15 3.9 15 5"/></svg>
+        Encounters
+        <span class="count">5</span>
+      </a>
+      <a href="#pmh">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12H18L15 21L9 3L6 12H2"/></svg>
+        Past Medical Hx
+        <span class="count">3</span>
+      </a>
+      <a href="#results">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3V5M15 3V5M5 9H19M5 9C5 7.9 5.9 7 7 7H17C18.1 7 19 7.9 19 9M5 9V19C5 20.1 5.9 21 7 21H17C18.1 21 19 20.1 19 19V9M9 13L11 15L15 11"/></svg>
+        Results &amp; Labs
+        <span class="count">6</span>
+      </a>
+      <a href="#notes">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20H21M3 20L4 16L14 6L18 10L8 20H3ZM14 6L16 4L20 8L18 10"/></svg>
+        Progress Notes
+        <span class="count">1</span>
+      </a>
+      <a href="#imaging">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12H6L8 6L12 18L15 9L17 12H21"/></svg>
+        Media / Imaging
+        <span class="count">pod</span>
+      </a>
+    </div>
+    <div class="nav-section">
+      <div class="nav-heading">Contact</div>
+      <a href="#referrals">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6H20C21 6 22 7 22 8V18C22 19 21 20 20 20H4C3 20 2 19 2 18V8C2 7 3 6 4 6Z M2 8L12 13L22 8"/></svg>
+        Referrals / Consult
+      </a>
+    </div>
+  </nav>
+  <div class="nav-backdrop" id="navBackdrop" onclick="closeNav()"></div>
+
+  <!-- ============ CONTENT ============ -->
+  <main class="content">
+
+    <!-- OVERVIEW -->
+    <section class="module" id="overview">
+      <div class="summary">
+        <p><strong>Passionate about neurons, biological and artificial.</strong> I combine machine learning, clinical + research expertise, medical ethics, product and compliance to build AI for good.</p>
+        <p>Hello, I'm Josh — clinical AI scientist and neurologist, with extensive experience in healthtech. Currently I'm a founding Clinical AI Lead at <strong>Nuraxi</strong>, a deep-tech start-up building world models for EHR health trajectory and precision medicine. I'm also a visiting Lecturer at King's College London for AI + Healthcare.</p>
+        <p>I run the <strong>Dev &amp; Doc</strong> podcast — bridging clinicians and developers to build models that matter.</p>
+        <div class="pills">
+          <span class="pill">LLMs + agents</span>
+          <span class="pill">Clinical NLP / EHRs</span>
+          <span class="pill">AI safety + alignment</span>
+          <span class="pill">Eval &amp; annotation strategy</span>
+          <span class="pill">Research + evidence generation</span>
+          <span class="pill">SaMD regulation</span>
+          <span class="pill">Product and clinical workflows</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ENCOUNTERS / CASE STUDIES -->
+    <section class="module" id="encounters">
+      <div class="module-head">
+        <span class="module-tab">ENC</span>
+        <h2 class="module-title">Encounters</h2>
+        <span class="module-sub">case studies · click to expand</span>
+      </div>
+
+      <div class="encounter open current">
+        <div class="enc-head" onclick="toggleEnc(this)">
+          <div class="enc-date"><b>'25</b>now</div>
+          <div class="enc-divider"></div>
+          <div class="enc-main">
+            <div class="enc-type">Founding clinician · current <span class="live-tag"><span class="pulse"></span>present</span></div>
+            <div class="enc-title">Nuraxi AI — world models for health</div>
+            <div class="enc-cc">CC: clinical AI needs grounded models of longitudinal patient trajectories, not snapshots</div>
+          </div>
+          <svg class="enc-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6L15 12L9 18"/></svg>
+        </div>
+        <div class="enc-body">
+          <div class="soap">
+            <div class="soap-row"><span class="soap-key">S</span><span class="soap-val"><strong>Problem.</strong> Health is a trajectory, but most clinical AI reasons over static snapshots. Precision medicine needs models that understand how a patient's state evolves.</span></div>
+            <div class="soap-row"><span class="soap-key">O</span><span class="soap-val"><strong>Approach.</strong> Founding clinician of a deep-tech start-up building world models for health trajectory and precision medicine. Co-leading a cross-functional team of clinicians, AI researchers and engineers.</span></div>
+            <div class="soap-row"><span class="soap-key">A</span><span class="soap-val"><strong>Remit.</strong> Data and evaluation strategy, clinical alignment, AI safety, and post-training / reinforcement learning.</span></div>
+          </div>
+          <div class="enc-tags">
+            <span class="tag">role: founding clinician</span>
+            <span class="tag">world models</span>
+            <span class="tag">post-training / RL</span>
+            <span class="tag">AI safety</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="encounter current">
+        <div class="enc-head" onclick="toggleEnc(this)">
+          <div class="enc-date"><b>'26</b>now</div>
+          <div class="enc-divider"></div>
+          <div class="enc-main">
+            <div class="enc-type">Visiting Lecturer · current <span class="live-tag"><span class="pulse"></span>present</span></div>
+            <div class="enc-title">Visiting Lecturer — King's College London</div>
+            <div class="enc-cc">CC: researchers and clinicians have to understand AI before they can shape it</div>
+          </div>
+          <svg class="enc-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6L15 12L9 18"/></svg>
+        </div>
+        <div class="enc-body">
+          <div class="soap">
+            <div class="soap-row"><span class="soap-key">S</span><span class="soap-val"><strong>Why.</strong> The next generation of clinicians and researchers will define how AI enters medicine — but only if they understand it well enough to question it.</span></div>
+            <div class="soap-row"><span class="soap-key">O</span><span class="soap-val"><strong>Role.</strong> Visiting Lecturer at King's College London on AI + healthcare — research and teaching on clinical AI and AI safety, bringing frontline and industry experience back into the classroom.</span></div>
+            <div class="soap-row"><span class="soap-key">A</span><span class="soap-val"><strong>Focus.</strong> Demystifying how clinical models are built, evaluated and made safe, so the people closest to patients can shape the tools, not just receive them.</span></div>
+            <div class="soap-row"><span class="soap-key">£</span><span class="soap-val"><strong>Grant.</strong> AI for Mental Health grant ($100k, 2026) — applying generative AI to mental health.</span></div>
+          </div>
+          <div class="enc-tags">
+            <span class="tag">role: visiting lecturer</span>
+            <span class="tag">teaching · research</span>
+            <span class="tag">clinical AI · AI safety</span>
+            <span class="tag">$100k AI mental health grant</span>
+          </div>
+        </div>
+      </div>
+
+
+      <div class="encounter">
+        <div class="enc-head" onclick="toggleEnc(this)">
+          <div class="enc-date"><b>'24</b>'25</div>
+          <div class="enc-divider"></div>
+          <div class="enc-main">
+            <div class="enc-type">Clinical Lead</div>
+            <div class="enc-title">TORTUS AI — AI scribes at scale</div>
+            <div class="enc-cc">CC: making ambient voice tech safe, regulated, and science-backed</div>
+          </div>
+          <svg class="enc-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6L15 12L9 18"/></svg>
+        </div>
+        <div class="enc-body">
+          <div class="soap">
+            <div class="soap-row"><span class="soap-key">S</span><span class="soap-val"><strong>Problem.</strong> Ambient AI scribes must turn noisy clinical audio into safe, accurate notes — at scale, under regulation.</span></div>
+            <div class="soap-row"><span class="soap-key">O</span><span class="soap-val"><strong>Approach.</strong> Led a cross-functional team of clinicians, researchers and engineers to build, align and deploy AI scribes. Built LLM, agent and orchestrator flows for clinical voice technology.</span></div>
+            <div class="soap-row"><span class="soap-key">A</span><span class="soap-val"><strong>Result.</strong> Led data and evaluation strategy across noisy clinical audio/text — clinical evaluation rubrics, data annotation, hallucination detection, clinical coding, real-world evidence. Drove clinical alignment, red-teaming and MD regulation. Published a clinical hallucination framework (Nature Digital Medicine).</span></div>
+            <div class="soap-row"><span class="soap-key">P</span><span class="soap-val"><strong>Next.</strong> Carried this eval-first, safety-first playbook into Nuraxi.</span></div>
+            <div class="soap-row"><span class="soap-key">£</span><span class="soap-val"><strong>Grant.</strong> Cancer Research UK generative-AI grant (£500k, 2025) — generative AI for early diagnosis and detection.</span></div>
+          </div>
+          <div class="enc-tags">
+            <span class="tag">role: clinical lead</span>
+            <span class="tag">ambient / voice</span>
+            <span class="tag">hallucination detection</span>
+            <span class="tag">red-teaming</span>
+            <span class="tag">£500k CRUK grant</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="encounter">
+        <div class="enc-head" onclick="toggleEnc(this)">
+          <div class="enc-date"><b>'24</b>5mo</div>
+          <div class="enc-divider"></div>
+          <div class="enc-main">
+            <div class="enc-type">Chief Medical Officer · part-time</div>
+            <div class="enc-title">MEGI Health — LLMs for cardiovascular &amp; maternal health</div>
+            <div class="enc-cc">CC: utilising LLMs for cardiovascular and maternal health monitoring</div>
+          </div>
+          <svg class="enc-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6L15 12L9 18"/></svg>
+        </div>
+        <div class="enc-body">
+          <div class="soap">
+            <div class="soap-row"><span class="soap-key">S</span><span class="soap-val"><strong>Problem.</strong> Cardiovascular and maternal health need continuous, accessible monitoring between appointments — a space where well-designed clinical AI can extend care at scale.</span></div>
+            <div class="soap-row"><span class="soap-key">O</span><span class="soap-val"><strong>Approach.</strong> Utilising LLMs for cardiovascular and maternal health monitoring. As Chief Medical Officer (part-time), led the science, product and strategy of the clinical chatbot.</span></div>
+            <div class="soap-row"><span class="soap-key">A</span><span class="soap-val"><strong>Remit.</strong> Clinical grounding, product direction, and safety strategy for patient-facing conversational AI in high-prevalence conditions.</span></div>
+            <div class="soap-row"><span class="soap-key">P</span><span class="soap-val"><strong>Span.</strong> May–Sep 2024, London.</span></div>
+          </div>
+          <div class="enc-tags">
+            <span class="tag">role: CMO</span>
+            <span class="tag">clinical LLM chatbot</span>
+            <span class="tag">cardiovascular + maternal health</span>
+            <span class="tag">product + strategy</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="encounter">
+        <div class="enc-head" onclick="toggleEnc(this)">
+          <div class="enc-date"><b>'22</b>'24</div>
+          <div class="enc-divider"></div>
+          <div class="enc-main">
+            <div class="enc-type">AI Clinical Research Fellow</div>
+            <div class="enc-title">CogStack — AI/NLP-as-a-service in the NHS</div>
+            <div class="enc-cc">CC: 20M+ patient records, unlocked with NLP. 50+ NHS projects delivered</div>
+          </div>
+          <svg class="enc-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6L15 12L9 18"/></svg>
+        </div>
+        <div class="enc-body">
+          <div class="soap">
+            <div class="soap-row"><span class="soap-key">S</span><span class="soap-val"><strong>Problem.</strong> Most of the NHS's clinical signal sits in unstructured notes across 20M+ patients — unusable without structuring.</span></div>
+            <div class="soap-row"><span class="soap-key">O</span><span class="soap-val"><strong>Approach.</strong> Led and designed the first AI/NLP-as-a-service in the NHS, using AI to structure Electronic Health Records. Led 40+ clinical projects implementing NLP, AI chatbots and LLMs in healthcare; designed and led the data annotation guidelines.</span></div>
+            <div class="soap-row"><span class="soap-key">A</span><span class="soap-val"><strong>Result.</strong> Published 10+ papers in two years (Lancet Digital Health, IEEE ICHI). Based at CogStack, Guy's & St Thomas' NHS.</span></div>
+            <div class="soap-row"><span class="soap-key">P</span><span class="soap-val"><strong>Next.</strong> Took the EHR-structuring and annotation foundations into industry.</span></div>
+          </div>
+          <div class="enc-tags">
+            <span class="tag">role: research fellow</span>
+            <span class="tag">clinical NLP</span>
+            <span class="tag">EHR @ 20M+ patients</span>
+            <span class="tag">annotation guidelines</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAST MEDICAL HISTORY -->
+    <section class="module" id="pmh">
+      <div class="module-head">
+        <span class="module-tab">PMH</span>
+        <h2 class="module-title">Past Medical History</h2>
+        <span class="module-sub">clinical training &amp; practice</span>
+      </div>
+      <div class="pmh-list">
+        <div class="pmh-item">
+          <div class="pmh-date">2023 – now</div>
+          <div class="pmh-main">
+            <div class="pmh-role">Neurology Registrar <span class="pmh-place">· King's College Hospital</span></div>
+            <div class="pmh-sub">Diagnosing and treating brains. Dual-specialising in internal medicine and neurology — cognition, neuropsychiatric and neurodegenerative disorders.</div>
+          </div>
+        </div>
+        <div class="pmh-item">
+          <div class="pmh-date">2019 – 2022</div>
+          <div class="pmh-main">
+            <div class="pmh-role">Academic Clinical Fellow <span class="pmh-place">· Guy's &amp; St Thomas' NHS</span></div>
+            <div class="pmh-sub">Internal medicine, clinical trials and clinical pharmacology — plus COVID ITU during the pandemic.</div>
+          </div>
+        </div>
+        <div class="pmh-item">
+          <div class="pmh-date">2016 – 2019</div>
+          <div class="pmh-main">
+            <div class="pmh-role">Foundation Doctor <span class="pmh-place">· Pennine Acute NHS Trust</span></div>
+            <div class="pmh-sub">Baby doctor.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RESULTS / PUBLICATIONS -->
+    <section class="module" id="results">
+      <div class="module-head">
+        <span class="module-tab">LAB</span>
+        <h2 class="module-title">Results &amp; Labs</h2>
+        <span class="module-sub">selected · <a href="https://scholar.google.com/citations?user=MuS50CsAAAAJ&hl=en" style="color:var(--accent);text-decoration:none">Google Scholar ↗</a></span>
+      </div>
+      <div class="cited-by">
+        <div class="cited-by-head">Cited by</div>
+        <svg class="cited-chart" viewBox="0 0 520 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Citations per year bar chart">
+          <!-- gridlines + right-side axis labels (0 to 400) -->
+          <g>
+            <line class="grid" x1="40" y1="20"  x2="450" y2="20"/>
+            <line class="grid" x1="40" y1="65"  x2="450" y2="65"/>
+            <line class="grid" x1="40" y1="110" x2="450" y2="110"/>
+            <line class="grid" x1="40" y1="155" x2="450" y2="155"/>
+            <line class="grid" x1="40" y1="180" x2="450" y2="180"/>
+            <text class="axis-label" x="460" y="24">400</text>
+            <text class="axis-label" x="460" y="69">300</text>
+            <text class="axis-label" x="460" y="114">200</text>
+            <text class="axis-label" x="460" y="159">100</text>
+            <text class="axis-label" x="460" y="184">0</text>
+          </g>
+          <!-- bars: baseline y=180, scale 160px = 400 citations (0.4px per citation) -->
+          <!-- 2023: ~55 -> h=22 ; 2024: ~130 -> h=52 ; 2025: ~360 -> h=144 ; 2026: ~385 -> h=154 -->
+          <rect class="bar" x="80"  y="158" width="46" height="22"/>
+          <rect class="bar" x="170" y="128" width="46" height="52"/>
+          <rect class="bar" x="260" y="36"  width="46" height="144"/>
+          <rect class="bar" x="350" y="26"  width="46" height="154"/>
+          <!-- year labels -->
+          <text class="year-label" x="103" y="200" text-anchor="middle">2023</text>
+          <text class="year-label" x="193" y="200" text-anchor="middle">2024</text>
+          <text class="year-label" x="283" y="200" text-anchor="middle">2025</text>
+          <text class="year-label" x="373" y="200" text-anchor="middle">2026</text>
+        </svg>
+      </div>
+      <div class="pub-list">
+        <div class="pub-item">
+          <div class="pub-title"><a href="https://www.thelancet.com/journals/landig/article/PIIS2589-7500(24)00025-6/fulltext" target="_blank" rel="noopener">Foresight — a generative pretrained transformer for modelling of patient timelines using electronic health records</a></div>
+          <div class="pub-meta"><span class="pub-year">2024</span><span class="sep">·</span><span class="pub-venue">Lancet Digital Health</span><span class="sep">·</span><span class="flag norm">peer-rev</span></div>
+        </div>
+        <div class="pub-item">
+          <div class="pub-title"><a href="https://www.nature.com/articles/s41746-025-01670-7" target="_blank" rel="noopener">A framework to assess clinical safety and hallucination rates of LLMs for medical text summarisation</a></div>
+          <div class="pub-meta"><span class="pub-year">2025</span><span class="sep">·</span><span class="pub-venue">npj Digital Medicine</span><span class="sep">·</span><span class="flag norm">peer-rev</span></div>
+        </div>
+        <div class="pub-item">
+          <div class="pub-title"><a href="https://www.frontiersin.org/journals/digital-health/articles/10.3389/fdgth.2023.1161098/full" target="_blank" rel="noopener">AI chatbots not yet ready for clinical use</a></div>
+          <div class="pub-meta"><span class="pub-year">2023</span><span class="sep">·</span><span class="pub-venue">Frontiers in Digital Health</span><span class="sep">·</span><span class="flag norm">peer-rev</span></div>
+        </div>
+        <div class="pub-item">
+          <div class="pub-title"><a href="https://arxiv.org/abs/2509.10970" target="_blank" rel="noopener">The Psychogenic Machine: simulating AI psychosis, delusion reinforcement and harm enablement in LLMs</a></div>
+          <div class="pub-meta"><span class="pub-year">2025</span><span class="sep">·</span><span class="pub-venue">arXiv preprint</span><span class="sep">·</span><span class="flag">preprint</span></div>
+        </div>
+        <div class="pub-item">
+          <div class="pub-title"><a href="https://link.springer.com/article/10.1186/s12911-024-02713-x" target="_blank" rel="noopener">Natural language processing data services for healthcare providers</a></div>
+          <div class="pub-meta"><span class="pub-year">2024</span><span class="sep">·</span><span class="pub-venue">BMC Med Inform Decis Mak</span><span class="sep">·</span><span class="flag norm">peer-rev</span></div>
+        </div>
+        <div class="pub-item">
+          <div class="pub-title"><a href="https://ieeexplore.ieee.org/document/10337202/" target="_blank" rel="noopener">Validating Transformers for Redaction of Text from Electronic Health Records in Real-World Healthcare</a></div>
+          <div class="pub-meta"><span class="pub-year">2023</span><span class="sep">·</span><span class="pub-venue">IEEE ICHI</span><span class="sep">·</span><span class="flag norm">peer-rev</span></div>
+        </div>
+      </div>
+      <div class="pub-more">See the <a href="https://scholar.google.com/citations?user=MuS50CsAAAAJ&hl=en" target="_blank" rel="noopener">full list on Google Scholar ↗</a></div>
+    </section>
+
+    <!-- NOTES / BLOG -->
+    <section class="module" id="notes">
+      <div class="module-head">
+        <span class="module-tab">NOTE</span>
+        <h2 class="module-title">Progress Notes</h2>
+        <span class="module-sub">writing on <a href="https://aiforhealthcare.substack.com/" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:none">AI for Healthcare ↗</a></span>
+      </div>
+
+      <div class="note" style="border-left-color:var(--accent);background:var(--accent-soft)">
+        <div class="note-meta"><span class="sig">✎ Dev &amp; Doc Substack</span> · <span>newsletter</span></div>
+        <div class="note-title"><a href="https://aiforhealthcare.substack.com/" target="_blank" rel="noopener">AI for Healthcare — the newsletter</a></div>
+        <div class="note-excerpt">Long-form notes and episode companions on clinical AI — world models, AI safety, hallucination, agents — written with Zeljko Kraljevic. New pieces land on Substack first.</div>
+        <a href="https://aiforhealthcare.substack.com/" target="_blank" rel="noopener" class="note-readmore">read &amp; subscribe on Substack →</a>
+      </div>
+    </section>
+
+    <!-- MEDIA / IMAGING -->
+    <section class="module" id="imaging">
+      <div class="module-head">
+        <span class="module-tab">IMG</span>
+        <h2 class="module-title">Media / Imaging</h2>
+        <span class="module-sub">Dev &amp; Doc · the podcast</span>
+      </div>
+
+      <div class="obs-feature">
+        <div class="obs-feature-head">
+          <div class="vital-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2C10.3 2 9 3.3 9 5V12C9 13.7 10.3 15 12 15C13.7 15 15 13.7 15 12V5C15 3.3 13.7 2 12 2Z M6 11V12C6 15.3 8.7 18 12 18C15.3 18 18 15.3 18 12V11 M12 18V22 M8 22H16"/></svg>
+          </div>
+          <div>
+            <div class="t">Dev &amp; Doc: AI for Healthcare</div>
+            <div class="reading">Bridging clinicians and developers · <b>5,000+ followers · live at Rewired &amp; HETT</b></div>
+          </div>
+          <div class="live-pill"><span class="dot"></span> ON AIR</div>
+        </div>
+
+        <!-- Platform links -->
+        <div class="platform-links">
+          <a href="https://www.youtube.com/@DevAndDoc" target="_blank" rel="noopener" title="YouTube" aria-label="Dev &amp; Doc on YouTube">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M23 7.5c-.3-1-1-1.8-2-2C19 5 12 5 12 5s-7 0-9 .5c-1 .2-1.8 1-2 2C.5 9.4.5 12 .5 12s0 2.6.5 4.5c.3 1 1 1.8 2 2C5 19 12 19 12 19s7 0 9-.5c1-.2 1.8-1 2-2 .5-1.9.5-4.5.5-4.5s0-2.6-.5-4.5zM9.8 15.5v-7l6 3.5-6 3.5z"/></svg>
+            <span>YouTube</span>
+          </a>
+          <a href="https://creators.spotify.com/pod/show/devanddoc" target="_blank" rel="noopener" title="Spotify" aria-label="Dev &amp; Doc on Spotify">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm4.6 14.4c-.2.3-.5.4-.8.2-2.2-1.3-5-1.7-8.3-.9-.3.1-.7-.1-.7-.5-.1-.3.1-.7.5-.7 3.6-.8 6.7-.4 9.2 1.1.3.1.4.5.1.8zm1.2-2.7c-.2.4-.7.5-1 .3-2.5-1.5-6.3-2-9.3-1.1-.4.1-.8-.1-.9-.5-.1-.4.1-.8.5-.9 3.4-1 7.6-.5 10.5 1.3.3.1.4.6.2 1zm.1-2.8C15 9.2 9.9 9 6.9 9.9c-.5.1-1-.1-1.1-.6-.1-.5.1-1 .6-1.1 3.5-1 9.1-.8 12.5 1.2.4.3.6.8.3 1.3-.2.4-.8.6-1.2.3z"/></svg>
+            <span>Spotify</span>
+          </a>
+          <a href="https://podcasts.apple.com/gb/podcast/dev-and-doc-ai-for-healthcare-podcast/id1751495120" target="_blank" rel="noopener" title="Apple Podcasts" aria-label="Dev &amp; Doc on Apple Podcasts">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.5 2 2 6.5 2 12c0 4.4 2.9 8.2 6.9 9.5.1-.4.1-.9.1-1.1 0-.2 0-.7 0-1.3-2.8.6-3.4-1.2-3.4-1.2-.2-.6-.6-1.1-1.2-1.4 0 0 0 0 0 0-.9-.6 0-.6 0-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1.1 2.9.8.1-.6.3-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.7 1a9.3 9.3 0 0 1 5 0c1.9-1.3 2.7-1 2.7-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.8 0 1.3 0 2.4 0 2.7 0 .3.2.6.7.5C19.1 20.2 22 16.4 22 12 22 6.5 17.5 2 12 2z" opacity="0"/><path d="M12 2C6.48 2 2 6.48 2 12c0 4.84 3.44 8.87 8 9.8V15h-2v-3h2V9.5C10 7.57 11.57 6 13.5 6H16v3h-2c-.55 0-1 .45-1 1v2h3v3h-3v6.95c5.05-.5 9-4.76 9-9.95 0-5.52-4.48-10-10-10z" opacity="0"/><circle cx="12" cy="12" r="10" fill="none"/><path d="M12 1.5C6.2 1.5 1.5 6.2 1.5 12S6.2 22.5 12 22.5 22.5 17.8 22.5 12 17.8 1.5 12 1.5zm0 4.3a2.4 2.4 0 1 1 0 4.8 2.4 2.4 0 0 1 0-4.8zm0 5.9c1.6 0 3 .5 3 1.6 0 .7-.4 1.4-1 1.8.2.6.3 1.3.3 1.9 0 1.3-1 1.8-2.3 1.8s-2.3-.5-2.3-1.8c0-.6.1-1.3.3-1.9-.6-.4-1-1.1-1-1.8 0-1.1 1.4-1.6 3-1.6z"/></svg>
+            <span>Apple</span>
+          </a>
+        </div>
+
+        <!-- Featured Spotify episode embed -->
+        <iframe class="spotify-embed" style="border-radius:12px" src="https://open.spotify.com/embed/episode/5HzdCfPNVUBA3LN008Y19j/video?utm_source=generator&t=0" width="100%" height="279" frameBorder="0" allowfullscreen allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
+      </div>
+    </section>
+
+    <!-- CONNECT / REFERRALS -->
+    <section class="module" id="referrals" style="scroll-margin-top:80px">
+      <div class="module-head">
+        <span class="module-tab">REF</span>
+        <h2 class="module-title">Referrals / Consult Request</h2>
+        <span class="module-sub">get in touch</span>
+      </div>
+      <div class="connect">
+        <a href="mailto:drjoshauyeung@gmail.com">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6H20C21 6 22 7 22 8V18C22 19 21 20 20 20H4C3 20 2 19 2 18V8C2 7 3 6 4 6Z M2 8L12 13L22 8"/></svg>
+          Email <span class="c-sub">drjoshauyeung@gmail.com</span>
+        </a>
+        <a href="https://www.linkedin.com/in/dr-joshua-auyeung/" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5C3.9 3 3 3.9 3 5V19C3 20.1 3.9 21 5 21H19C20.1 21 21 20.1 21 19V5C21 3.9 20.1 3 19 3ZM8.3 18H5.7V9.7H8.3V18ZM7 8.5C6.2 8.5 5.5 7.8 5.5 7C5.5 6.2 6.2 5.5 7 5.5C7.8 5.5 8.5 6.2 8.5 7C8.5 7.8 7.8 8.5 7 8.5ZM18.3 18H15.7V13.9C15.7 12.9 15.7 11.7 14.3 11.7C12.9 11.7 12.7 12.7 12.7 13.8V18H10.1V9.7H12.6V10.8H12.6C13 10.1 13.9 9.3 15.2 9.3C17.8 9.3 18.3 11 18.3 13.3V18Z"/></svg>
+          LinkedIn <span class="c-sub">@dr-joshua-auyeung</span>
+        </a>
+        <a href="https://scholar.google.com/citations?user=MuS50CsAAAAJ&hl=en" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3L1 9L12 15L21 10.1V17H23V9L12 3Z M5 13.2V17.2L12 21L19 17.2V13.2L12 17L5 13.2Z"/></svg>
+          Google Scholar
+        </a>
+        <a href="https://open.spotify.com/show/3QO5Lr3w4Rd6lqwlfKDaB7" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm4.6 14.4c-.2.3-.5.4-.8.2-2.2-1.3-5-1.7-8.3-.9-.3.1-.7-.1-.7-.5-.1-.3.1-.7.5-.7 3.6-.8 6.7-.4 9.2 1.1.3.1.4.5.1.8zm1.2-2.7c-.2.4-.7.5-1 .3-2.5-1.5-6.3-2-9.3-1.1-.4.1-.8-.1-.9-.5-.1-.4.1-.8.5-.9 3.4-1 7.6-.5 10.5 1.3.3.1.4.6.2 1zm.1-2.8C15 9.2 9.9 9 6.9 9.9c-.5.1-1-.1-1.1-.6-.1-.5.1-1 .6-1.1 3.5-1 9.1-.8 12.5 1.2.4.3.6.8.3 1.3-.2.4-.8.6-1.2.3z"/></svg>
+          Dev &amp; Doc <span class="c-sub">podcast on Spotify</span>
+        </a>
+      </div>
+    </section>
+
+    <footer id="footer">
+      <span>Dr. Joshua Au Yeung · Neurology · Clinical AI · London, UK</span>
+      <span>drjoshauyeung@gmail.com · linktr.ee/drjoshauyeung</span>
+    </footer>
+
+  </main>
+</div>
+
+<script>
+  // ---- Dark mode toggle ----
+  // Note: persistence across reloads via localStorage is disabled in this preview.
+  // Once deployed, uncomment the two localStorage lines below to remember the choice.
+  function toggleTheme() {
+    const root = document.documentElement;
+    const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    if (next === 'dark') root.setAttribute('data-theme', 'dark');
+    else root.removeAttribute('data-theme');
+    // try { localStorage.setItem('theme', next); } catch (e) {}
+  }
+  // On load, respect saved choice or system preference:
+  (function initTheme() {
+    let saved = null;
+    // try { saved = localStorage.getItem('theme'); } catch (e) {}
+    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    if (saved === 'dark' || (!saved && prefersDark)) {
+      document.documentElement.setAttribute('data-theme', 'dark');
+    }
+  })();
+
+  // ---- Contact dropdown ----
+  function toggleContact(e) {
+    e.stopPropagation();
+    const menu = document.getElementById('contactMenu');
+    const open = menu.classList.toggle('open');
+    menu.querySelector('.contact-trigger').setAttribute('aria-expanded', open);
+  }
+  document.addEventListener('click', e => {
+    const menu = document.getElementById('contactMenu');
+    if (menu && !menu.contains(e.target)) {
+      menu.classList.remove('open');
+      menu.querySelector('.contact-trigger').setAttribute('aria-expanded', 'false');
+    }
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      const menu = document.getElementById('contactMenu');
+      if (menu) menu.classList.remove('open');
+    }
+  });
+
+  function toggleEnc(el) {
+    el.parentElement.classList.toggle('open');
+  }
+
+  // scroll-spy for sidebar + explicit click-to-scroll
+  const links = document.querySelectorAll('.nav a');
+  const sections = [...links].map(a => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+
+  // Make clicks scroll explicitly — reliable inside preview frames where
+  // native anchor jumps can be swallowed by an inner scroll container.
+  links.forEach(a => {
+    a.addEventListener('click', e => {
+      const target = document.querySelector(a.getAttribute('href'));
+      if (!target) return;
+      e.preventDefault();
+      closeNav(); // close the mobile drawer if open
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+      links.forEach(l => l.classList.remove('active'));
+      a.classList.add('active');
+    });
+  });
+
+  // ---- Mobile nav drawer ----
+  function toggleNav(e) {
+    if (e) e.stopPropagation();
+    const nav = document.querySelector('.nav');
+    const backdrop = document.getElementById('navBackdrop');
+    const btn = document.querySelector('.nav-toggle');
+    const open = nav.classList.toggle('open');
+    backdrop.classList.toggle('open', open);
+    if (btn) btn.setAttribute('aria-expanded', open);
+  }
+  function closeNav() {
+    const nav = document.querySelector('.nav');
+    const backdrop = document.getElementById('navBackdrop');
+    const btn = document.querySelector('.nav-toggle');
+    nav.classList.remove('open');
+    backdrop.classList.remove('open');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  }
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeNav();
+  });
+
+  function onScroll() {
+    let current = sections[0];
+    for (const s of sections) {
+      if (s.getBoundingClientRect().top <= 120) current = s;
+    }
+    links.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + current.id));
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
+
+  // ---- Copy email to clipboard from the contact dropdown ----
+  function copyEmail(e) {
+    e.preventDefault();
+    const email = 'drjoshauyeung@gmail.com';
+    const link = e.currentTarget;
+    const label = link.querySelector('.cd-main');
+    const original = label.textContent;
+    navigator.clipboard.writeText(email).then(() => {
+      label.textContent = 'Copied to clipboard ✓';
+      setTimeout(() => { label.textContent = original; }, 1600);
+    }).catch(() => {
+      // fallback: open mail client if clipboard is blocked
+      window.location.href = 'mailto:' + email;
+    });
+  }
+</script>
+</body>
+</html>
