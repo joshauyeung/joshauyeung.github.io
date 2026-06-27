@@ -450,12 +450,7 @@
     transition: box-shadow 0.15s, border-color 0.15s;
   }
   .encounter:hover { box-shadow: 0 2px 14px rgba(15,107,107,0.07); border-color: #cfdde0; }
-  .encounter.current {
-    border-color: var(--accent);
-    background: linear-gradient(180deg, var(--accent-soft), var(--panel) 60%);
-  }
   .encounter.current .enc-type { color: var(--accent-ink); font-weight: 600; }
-  .encounter.current .enc-date b { color: var(--accent-ink); }
   .live-tag {
     display: inline-flex;
     align-items: center;
@@ -506,8 +501,49 @@
   }
   .enc-title { font-size: 14.5px; font-weight: 600; letter-spacing: -0.1px; }
   .enc-cc { font-size: 12.5px; color: var(--ink-soft); margin-top: 2px; }
-  .enc-chevron { color: var(--ink-faint); flex-shrink: 0; transition: transform 0.2s; }
+  .enc-chevron {
+    color: var(--ink-faint);
+    flex-shrink: 0;
+    transition: transform 0.2s, background 0.15s, color 0.15s;
+    width: 26px; height: 26px;
+    border-radius: 50%;
+    padding: 5px;
+    box-sizing: border-box;
+  }
+  .encounter:not(.current) .enc-chevron { background: var(--line-soft); color: var(--accent); }
+  .enc-head:hover .enc-chevron { background: var(--accent-soft); color: var(--accent-ink); }
   .encounter.open .enc-chevron { transform: rotate(90deg); }
+  /* show/hide past encounters toggle */
+  .enc-toggle {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    padding: 11px 16px;
+    margin-bottom: 14px;
+    border: 1px dashed var(--line);
+    border-radius: var(--radius);
+    background: var(--panel);
+    color: var(--ink-soft);
+    font-family: var(--mono);
+    font-size: 12px;
+    cursor: pointer;
+    transition: border-color 0.15s, color 0.15s, background 0.15s;
+  }
+  .enc-toggle:hover { border-color: var(--accent); color: var(--accent-ink); background: var(--accent-soft); }
+  .enc-toggle .enc-toggle-plus {
+    display: inline-grid;
+    place-items: center;
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+    font-weight: 700;
+    font-size: 14px;
+    line-height: 1;
+  }
+  .enc-toggle.open .enc-toggle-plus { background: var(--accent); color: #fff; }
+  .past-encounters.hidden { display: none; }
   .enc-body {
     display: none;
     padding: 0 20px 20px 86px;
@@ -696,7 +732,24 @@
   .platform-links a svg { width: 15px; height: 15px; flex-shrink: 0; }
   .spotify-embed { width: 100%; border: none; display: block; }
   /* ---------- Past Medical History ---------- */
+  .pmh-head { cursor: pointer; user-select: none; }
+  .pmh-head .pmh-chev {
+    margin-left: 12px;
+    color: var(--accent);
+    background: var(--line-soft);
+    width: 26px; height: 26px;
+    border-radius: 50%;
+    padding: 5px;
+    box-sizing: border-box;
+    display: inline-flex;
+    transition: transform 0.2s, background 0.15s;
+    transform: rotate(90deg);
+  }
+  .pmh-head.collapsed .pmh-chev { transform: rotate(0deg); }
+  .pmh-head:hover .pmh-chev { background: var(--accent-soft); }
   .pmh-list { display: flex; flex-direction: column; }
+  .pmh-list.hidden { display: none; }
+  .pmh-collapse-body.hidden { display: none; }
   .pmh-item {
     display: flex;
     align-items: baseline;
@@ -1389,7 +1442,12 @@
         </div>
       </div>
 
+      <button class="enc-toggle" id="encToggle" onclick="togglePastEnc()">
+        <span class="enc-toggle-plus">+</span>
+        <span id="encToggleLabel">Show 3 previous roles</span>
+      </button>
 
+      <div class="past-encounters hidden" id="pastEncounters">
       <div class="encounter">
         <div class="enc-head" onclick="toggleEnc(this)">
           <div class="enc-date"><b>'24</b>'25</div>
@@ -1472,16 +1530,18 @@
           </div>
         </div>
       </div>
+      </div><!-- /past-encounters -->
     </section>
 
     <!-- PAST MEDICAL HISTORY -->
     <section class="module" id="pmh">
-      <div class="module-head">
+      <div class="module-head pmh-head collapsed" id="pmhHead" onclick="document.getElementById('pmhHead').classList.toggle('collapsed'); document.getElementById('pmhList').classList.toggle('hidden')">
         <span class="module-tab">PMH</span>
         <h2 class="module-title">Past Medical History</h2>
         <span class="module-sub">clinical training &amp; practice</span>
+        <span class="pmh-chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6L15 12L9 18"/></svg></span>
       </div>
-      <div class="pmh-list">
+      <div class="pmh-list hidden" id="pmhList">
         <div class="pmh-item">
           <div class="pmh-date">2023 – now</div>
           <div class="pmh-main">
@@ -1508,11 +1568,13 @@
 
     <!-- RESULTS / PUBLICATIONS -->
     <section class="module" id="results">
-      <div class="module-head">
+      <div class="module-head pmh-head collapsed" id="resultsHead" onclick="document.getElementById('resultsHead').classList.toggle('collapsed'); document.getElementById('resultsBody').classList.toggle('hidden')">
         <span class="module-tab">LAB</span>
         <h2 class="module-title">Results &amp; Labs</h2>
-        <span class="module-sub">selected · <a href="https://scholar.google.com/citations?user=MuS50CsAAAAJ&hl=en" style="color:var(--accent);text-decoration:none">Google Scholar ↗</a></span>
+        <span class="module-sub">selected · <a href="https://scholar.google.com/citations?user=MuS50CsAAAAJ&hl=en" style="color:var(--accent);text-decoration:none" onclick="event.stopPropagation()">Google Scholar ↗</a></span>
+        <span class="pmh-chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6L15 12L9 18"/></svg></span>
       </div>
+      <div class="pmh-collapse-body hidden" id="resultsBody">
       <div class="cited-by" id="citedBy">
         <div class="cited-by-head" onclick="document.getElementById('citedBy').classList.toggle('open')">
           <span class="cb-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3V21H21M7 14L11 10L14 13L20 7"/></svg></span>
@@ -1575,6 +1637,7 @@
         </div>
       </div>
       <div class="pub-more">See the <a href="https://scholar.google.com/citations?user=MuS50CsAAAAJ&hl=en" target="_blank" rel="noopener">full list on Google Scholar ↗</a></div>
+      </div><!-- /resultsBody -->
     </section>
 
     <!-- SIMULATING FUTURE CLINICAL STATES (experimental) -->
@@ -1943,6 +2006,15 @@
     el.parentElement.classList.toggle('open');
   }
 
+  function togglePastEnc() {
+    const wrap = document.getElementById('pastEncounters');
+    const btn = document.getElementById('encToggle');
+    const label = document.getElementById('encToggleLabel');
+    const open = wrap.classList.toggle('hidden') === false;
+    btn.classList.toggle('open', open);
+    label.textContent = open ? 'Hide previous roles' : 'Show 3 previous roles';
+  }
+
   // scroll-spy for sidebar + explicit click-to-scroll
   const links = document.querySelectorAll('.nav a');
   const sections = [...links].map(a => document.querySelector(a.getAttribute('href'))).filter(Boolean);
@@ -2159,7 +2231,7 @@
     hire: "Josh is always open to interesting conversations — collaborations, advisory, speaking, or the right role. The fastest way is email or LinkedIn (top-right \"Open to Connect\"). Want me to pull those up?",
     book: "Best way to book a call is a quick email — drjoshauyeung@gmail.com — or a message on LinkedIn. Tap \"Open to Connect\" at the top right and you'll find both.",
     podcast: "That's Dev & Doc — a podcast bridging clinicians and developers to build AI that matters in healthcare. 5,000+ followers and live shows at Rewired and HETT. You'll find it under Media / Imaging, on Spotify, YouTube and Apple. 🎙️",
-    work: "Josh is a clinical AI scientist & neurologist. Day job: founding Clinical AI Lead at Nuraxi (world models for health). Also visiting lecturer at KCL, and previously clinical lead at TORTUS and CogStack. Check the Encounters section for the full chart!",
+    work: "Josh is a clinical AI scientist & neurologist. Day job: founding Clinical AI Lead at Nuraxi (world models for health). Also visiting lecturer at KCL. He works at the instersection of clinical AI in research and industry. Reach out for collaborations, advisory or talks.",
     vitals: "Ha, you noticed! 🩺 The vitals bar is just for fun — it's a fake patient monitor that fluctuates, and the \"AI Vital Score\" traffic light reacts when the numbers drift. Caffeine is, accurately, usually critical.",
     default: "I'm just a little toy bot with a few canned answers! For anything real, reach Josh via email (drjoshauyeung@gmail.com) or LinkedIn — \"Open to Connect\" up top. Try one of the buttons below 👇"
   };
